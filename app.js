@@ -1,17 +1,20 @@
 (function () {
   "use strict";
 
+  const I18N = window.BERGBAU_I18N;
   const DATA = window.BERGBAU_DATA;
-  if (!DATA) {
-    console.error("BERGBAU_DATA not loaded.");
+  if (!I18N || !DATA) {
+    console.error("BERGBAU_I18N or BERGBAU_DATA not loaded.");
     return;
   }
 
   const STORAGE_KEY_THEME = "bergbau_setzkasten_theme";
   const STORAGE_KEY_EXPLORED = "bergbau_setzkasten_explored";
+  const STORAGE_KEY_LANG = "bergbau_setzkasten_lang";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const state = {
+    lang: loadLang(),
     activeId: null,
     activeCategory: null,
     activeTourId: null,
@@ -21,15 +24,16 @@
     catalogCategory: "all",
     catalogQuery: "",
     explored: loadExplored(),
-    simO2Deficient: false
+    simO2Deficient: false,
+    subItem: null // { itemId, index }
   };
 
-  // DOM References
   const el = {
     html: document.documentElement,
     brandHome: document.getElementById("brand-home-link"),
     progressLabel: document.getElementById("progress-label"),
     progressFill: document.getElementById("progress-fill"),
+    langToggle: document.getElementById("lang-toggle"),
     themeToggle: document.getElementById("theme-toggle"),
     themeLabel: document.getElementById("theme-label"),
 
@@ -63,8 +67,8 @@
     prevItemBtn: document.getElementById("prev-item-btn"),
     nextItemBtn: document.getElementById("next-item-btn"),
     backOverviewBtn: document.getElementById("back-overview-btn"),
-    dossierGerman: document.getElementById("dossier-german"),
-    dossierEnglish: document.getElementById("dossier-english"),
+    dossierPrimaryTitle: document.getElementById("dossier-primary-title"),
+    dossierSecondaryTitle: document.getElementById("dossier-secondary-title"),
     dossierSummary: document.getElementById("dossier-summary"),
     specimenViewport: document.getElementById("specimen-viewport"),
     specimenZoomBtn: document.getElementById("specimen-zoom-btn"),
@@ -72,6 +76,7 @@
     dossierMaterials: document.getElementById("dossier-materials"),
     dossierJargon: document.getElementById("dossier-jargon"),
     dossierVisual: document.getElementById("dossier-visual"),
+    componentsHint: document.getElementById("components-hint"),
     dossierComponents: document.getElementById("dossier-components"),
     dossierPractical: document.getElementById("dossier-practical"),
     dossierScience: document.getElementById("dossier-science"),
@@ -95,7 +100,25 @@
     catalogTbody: document.getElementById("catalog-tbody"),
     catalogEmpty: document.getElementById("catalog-empty"),
     glossaryGrid: document.getElementById("glossary-grid"),
+    archiveLegendBtn: document.getElementById("archive-legend-btn"),
+    archiveListBtn: document.getElementById("archive-list-btn"),
     resetProgressBtn: document.getElementById("reset-progress-btn"),
+
+    subitemModal: document.getElementById("subitem-modal"),
+    subitemBackdrop: document.getElementById("subitem-backdrop"),
+    subitemClose: document.getElementById("subitem-close"),
+    subitemParentPill: document.getElementById("subitem-parent-pill"),
+    subitemCounter: document.getElementById("subitem-counter"),
+    subitemPrevBtn: document.getElementById("subitem-prev-btn"),
+    subitemNextBtn: document.getElementById("subitem-next-btn"),
+    subitemViewport: document.getElementById("subitem-viewport"),
+    subitemZoomBtn: document.getElementById("subitem-zoom-btn"),
+    subitemTitle: document.getElementById("subitem-title"),
+    subitemSubtitle: document.getElementById("subitem-subtitle"),
+    subitemEra: document.getElementById("subitem-era"),
+    subitemMaterials: document.getElementById("subitem-materials"),
+    subitemVisual: document.getElementById("subitem-visual"),
+    subitemDetails: document.getElementById("subitem-details"),
 
     lightboxModal: document.getElementById("lightbox-modal"),
     lightboxBackdrop: document.getElementById("lightbox-backdrop"),
@@ -105,7 +128,49 @@
   };
 
   const itemMap = new Map(DATA.items.map((item) => [item.id, item]));
-  const categoryMap = new Map(DATA.categories.map((cat) => [cat.id, cat]));
+  const categoryMap = new Map(I18N.categories.map((cat) => [cat.id, cat]));
+
+  function loadLang() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_LANG);
+      if (saved === "de" || saved === "en") return saved;
+    } catch (_) {
+      // Ignore
+    }
+    return "de";
+  }
+
+  function saveLang(lang) {
+    try {
+      localStorage.setItem(STORAGE_KEY_LANG, lang);
+    } catch (_) {
+      // Ignore
+    }
+  }
+
+  function T(key, vars = {}) {
+    const table = I18N.ui[state.lang] || I18N.ui.de;
+    let str = table[key] !== undefined ? table[key] : (I18N.ui.de[key] || key);
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+    }
+    return str;
+  }
+
+  function L(val) {
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      return val[state.lang] !== undefined ? val[state.lang] : (val.de || val.en || "");
+    }
+    return val || "";
+  }
+
+  function primaryName(item) {
+    return state.lang === "de" ? item.german : item.english;
+  }
+
+  function secondaryName(item) {
+    return state.lang === "de" ? item.english : item.german;
+  }
 
   function loadExplored() {
     try {
@@ -121,7 +186,7 @@
     try {
       localStorage.setItem(STORAGE_KEY_EXPLORED, JSON.stringify([...state.explored]));
     } catch (_) {
-      // Ignore storage failures under strict file:// settings
+      // Ignore
     }
   }
 
@@ -138,7 +203,7 @@
 
   function applyTheme(theme) {
     el.html.setAttribute("data-theme", theme);
-    el.themeLabel.textContent = theme === "dark" ? "Unter Tage" : "Über Tage";
+    el.themeLabel.textContent = theme === "dark" ? T("themeDark") : T("themeLight");
     try {
       localStorage.setItem(STORAGE_KEY_THEME, theme);
     } catch (_) {
@@ -146,11 +211,60 @@
     }
   }
 
+  function applyLanguage(lang) {
+    state.lang = lang === "en" ? "en" : "de";
+    saveLang(state.lang);
+
+    el.html.setAttribute("lang", state.lang);
+    document.title = T("pageTitle");
+
+    el.langToggle.querySelectorAll("[data-lang]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-lang") === state.lang);
+    });
+
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      const key = node.getAttribute("data-i18n");
+      node.textContent = T(key);
+    });
+
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+      node.setAttribute("placeholder", T(node.getAttribute("data-i18n-placeholder")));
+    });
+
+    document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+      node.setAttribute("title", T(node.getAttribute("data-i18n-title")));
+    });
+
+    el.subitemClose.setAttribute("aria-label", T("subitemCloseLabel"));
+    el.lightboxClose.setAttribute("aria-label", T("lightboxCloseLabel"));
+    el.archiveLegendBtn.setAttribute("data-lightbox-caption", T("archiveLegendCaption"));
+    el.archiveListBtn.setAttribute("data-lightbox-caption", T("archiveListCaption"));
+
+    const curTheme = el.html.getAttribute("data-theme") || "dark";
+    el.themeLabel.textContent = curTheme === "dark" ? T("themeDark") : T("themeLight");
+
+    updateProgress();
+    renderHotspots();
+    renderOverview();
+    initCatalogAndGlossary();
+    renderTourBanner();
+    syncHotspotClasses();
+
+    if (state.activeId) {
+      const item = itemMap.get(state.activeId);
+      if (item) renderDossier(item);
+    }
+
+    if (state.subItem) {
+      renderSubItemModal();
+    }
+  }
+
   function updateProgress() {
     const numberedExplored = DATA.items.filter(
       (item) => !item.unnumbered && state.explored.has(item.id)
     ).length;
-    el.progressLabel.textContent = `${numberedExplored} / 24 explored`;
+    el.progressLabel.textContent = T("exploredFmt", { count: numberedExplored });
     el.progressFill.style.width = `${Math.round((numberedExplored / 24) * 100)}%`;
   }
 
@@ -177,7 +291,7 @@
         "data-unnumbered": item.unnumbered ? "true" : "false",
         role: "button",
         tabindex: "0",
-        "aria-label": `Artifact #${item.number}: ${item.german} (${item.english})`
+        "aria-label": `#${item.number}: ${primaryName(item)} (${secondaryName(item)})`
       });
 
       if (hs.type === "polygon" && hs.points) {
@@ -247,7 +361,7 @@
     const strong = document.createElement("strong");
     strong.textContent = `#${item.number}`;
     const span = document.createElement("span");
-    span.textContent = item.german;
+    span.textContent = primaryName(item);
     el.tooltip.appendChild(strong);
     el.tooltip.appendChild(span);
     el.tooltip.hidden = false;
@@ -269,7 +383,7 @@
 
   function syncHotspotClasses() {
     const tour = state.activeTourId
-      ? DATA.tours.find((t) => t.id === state.activeTourId)
+      ? I18N.tours.find((t) => t.id === state.activeTourId)
       : null;
 
     const groups = el.hotspotOverlay.querySelectorAll(".hotspot-group");
@@ -286,14 +400,15 @@
       g.classList.toggle("is-tour-stop", Boolean(tour && inTour));
     });
 
-    // Sync active filter chip in vitrine toolbar
     if (tour) {
       el.activeFilterChip.hidden = false;
-      el.activeFilterText.textContent = `Tour: ${tour.title}`;
+      el.activeFilterText.textContent = T("tourPrefix", { name: L(tour.title) });
     } else if (state.activeCategory) {
       const catObj = categoryMap.get(state.activeCategory);
       el.activeFilterChip.hidden = false;
-      el.activeFilterText.textContent = `Filter: ${catObj ? catObj.label : state.activeCategory}`;
+      el.activeFilterText.textContent = T("filterPrefix", {
+        name: catObj ? L(catObj.label) : state.activeCategory
+      });
     } else {
       el.activeFilterChip.hidden = true;
     }
@@ -330,9 +445,8 @@
     saveExplored();
     updateProgress();
 
-    // Update tour index if currently inside this tour and user clicked a stop directly
     if (state.activeTourId && !options.fromTourStep) {
-      const tour = DATA.tours.find((t) => t.id === state.activeTourId);
+      const tour = I18N.tours.find((t) => t.id === state.activeTourId);
       if (tour) {
         const idx = tour.stops.indexOf(item.id);
         if (idx !== -1) state.tourIndex = idx;
@@ -384,21 +498,20 @@
 
     const cat = categoryMap.get(item.category);
     el.dossierNum.textContent = `#${item.number}`;
-    el.dossierCat.textContent = cat ? `${cat.label} · ${cat.german}` : item.category;
+    el.dossierCat.textContent = cat ? L(cat.label) : item.category;
     el.dossierUnnumbered.hidden = !item.unnumbered;
 
-    el.dossierGerman.textContent = item.german;
-    el.dossierEnglish.textContent = item.english;
-    el.dossierSummary.textContent = item.summary;
+    el.dossierPrimaryTitle.textContent = primaryName(item);
+    el.dossierSecondaryTitle.textContent = secondaryName(item);
+    el.dossierSummary.textContent = L(item.summary);
 
-    // Specimen cropped close-up
     el.specimenViewport.innerHTML = "";
     el.specimenViewport.appendChild(
-      buildCropSvg(item.hotspot.crop, `Close-up of #${item.number} ${item.english}`)
+      buildCropSvg(item.hotspot.crop, `#${item.number} ${primaryName(item)}`)
     );
 
-    el.dossierEra.textContent = item.era;
-    el.dossierMaterials.textContent = item.materials;
+    el.dossierEra.textContent = L(item.era);
+    el.dossierMaterials.textContent = L(item.materials);
 
     el.dossierJargon.innerHTML = "";
     (item.jargon || []).forEach((term) => {
@@ -408,32 +521,57 @@
       el.dossierJargon.appendChild(chip);
     });
 
-    el.dossierVisual.textContent = item.visual;
+    el.dossierVisual.textContent = L(item.visual);
 
-    // Optional structured sub-components
+    // Interactive Set Component Cards
     if (Array.isArray(item.components) && item.components.length > 0) {
+      el.componentsHint.hidden = false;
       el.dossierComponents.hidden = false;
       el.dossierComponents.innerHTML = "";
-      item.components.forEach((comp) => {
-        const card = document.createElement("div");
+
+      item.components.forEach((comp, idx) => {
+        const card = document.createElement("button");
+        card.type = "button";
         card.className = "component-card";
-        const strong = document.createElement("strong");
-        strong.textContent = comp.label;
-        const span = document.createElement("span");
-        span.textContent = comp.detail;
-        card.appendChild(strong);
-        card.appendChild(span);
+        card.setAttribute("data-comp-index", String(idx));
+
+        const thumb = document.createElement("div");
+        thumb.className = "component-thumb";
+        thumb.appendChild(buildCropSvg(comp.crop, L(comp.label)));
+
+        const body = document.createElement("div");
+        body.className = "component-body";
+
+        const title = document.createElement("strong");
+        title.textContent = L(comp.label);
+
+        const teaser = document.createElement("span");
+        teaser.className = "component-teaser";
+        teaser.textContent = L(comp.teaser);
+
+        const cta = document.createElement("span");
+        cta.className = "component-cta";
+        cta.textContent = T("componentCta");
+
+        body.appendChild(title);
+        body.appendChild(teaser);
+        body.appendChild(cta);
+
+        card.appendChild(thumb);
+        card.appendChild(body);
+
+        card.addEventListener("click", () => openSubItemModal(item.id, idx));
         el.dossierComponents.appendChild(card);
       });
     } else {
+      el.componentsHint.hidden = true;
       el.dossierComponents.hidden = true;
       el.dossierComponents.innerHTML = "";
     }
 
-    el.dossierPractical.textContent = item.practical;
-    el.dossierScience.textContent = item.science;
+    el.dossierPractical.textContent = L(item.practical);
+    el.dossierScience.textContent = L(item.science);
 
-    // Optional equations / technical cards
     if (Array.isArray(item.equations) && item.equations.length > 0) {
       el.dossierEquations.hidden = false;
       el.dossierEquations.innerHTML = "";
@@ -442,13 +580,13 @@
         box.className = "equation-card";
         const t = document.createElement("div");
         t.className = "equation-title";
-        t.textContent = eq.title;
+        t.textContent = L(eq.title);
         const f = document.createElement("div");
         f.className = "equation-formula";
         f.textContent = eq.formula;
         const n = document.createElement("div");
         n.className = "equation-note";
-        n.textContent = eq.note;
+        n.textContent = L(eq.note);
         box.appendChild(t);
         box.appendChild(f);
         box.appendChild(n);
@@ -459,7 +597,6 @@
       el.dossierEquations.innerHTML = "";
     }
 
-    // Interactive Aureole Simulator for #17
     if (item.interactiveWidget === "aureole-simulator") {
       el.aureoleSim.hidden = false;
       updateAureoleSimulator();
@@ -467,9 +604,8 @@
       el.aureoleSim.hidden = true;
     }
 
-    el.dossierCultural.textContent = item.cultural;
+    el.dossierCultural.textContent = L(item.cultural);
 
-    // Related artifacts
     el.relatedPills.innerHTML = "";
     if (Array.isArray(item.related) && item.related.length > 0) {
       el.relatedFooter.hidden = false;
@@ -483,7 +619,7 @@
         num.className = "pill-num";
         num.textContent = `#${target.number}`;
         const name = document.createElement("span");
-        name.textContent = target.english;
+        name.textContent = primaryName(target);
         btn.appendChild(num);
         btn.appendChild(name);
         btn.addEventListener("click", () => selectItem(target.id));
@@ -504,36 +640,97 @@
     selectItem(DATA.items[nextIdx].id);
   }
 
-  // Overview Content & Category Filtering
+  // Sub-Item Detail Modal
+  function openSubItemModal(itemId, index) {
+    const item = itemMap.get(itemId);
+    if (!item || !Array.isArray(item.components) || !item.components[index]) return;
+    state.subItem = { itemId, index };
+    renderSubItemModal();
+    el.subitemModal.hidden = false;
+    el.subitemClose.focus();
+  }
+
+  function renderSubItemModal() {
+    if (!state.subItem) return;
+    const item = itemMap.get(state.subItem.itemId);
+    if (!item || !Array.isArray(item.components)) return;
+    const comps = item.components;
+    const idx = Math.max(0, Math.min(state.subItem.index, comps.length - 1));
+    state.subItem.index = idx;
+    const comp = comps[idx];
+
+    el.subitemParentPill.textContent = T("subitemParentPrefix", { num: item.number });
+    el.subitemCounter.textContent = T("subitemCounterFmt", {
+      cur: idx + 1,
+      total: comps.length
+    });
+
+    const single = comps.length <= 1;
+    el.subitemPrevBtn.disabled = single;
+    el.subitemNextBtn.disabled = single;
+
+    el.subitemViewport.innerHTML = "";
+    el.subitemViewport.appendChild(buildCropSvg(comp.crop, L(comp.label)));
+
+    el.subitemTitle.textContent = L(comp.label);
+    const otherLangLabel =
+      state.lang === "de" ? comp.label.en || "" : comp.label.de || "";
+    el.subitemSubtitle.textContent = otherLangLabel;
+
+    el.subitemEra.textContent = L(comp.era);
+    el.subitemMaterials.textContent = L(comp.materials);
+    el.subitemVisual.textContent = L(comp.visual);
+    el.subitemDetails.textContent = L(comp.details);
+  }
+
+  function stepSubItem(delta) {
+    if (!state.subItem) return;
+    const item = itemMap.get(state.subItem.itemId);
+    if (!item || !Array.isArray(item.components) || item.components.length === 0) return;
+    const total = item.components.length;
+    state.subItem.index = (state.subItem.index + delta + total) % total;
+    renderSubItemModal();
+  }
+
+  function closeSubItemModal() {
+    state.subItem = null;
+    el.subitemModal.hidden = true;
+    el.subitemViewport.innerHTML = "";
+  }
+
+  // Overview & Category Filtering
   function renderOverview() {
-    el.overviewLead.textContent = DATA.meta.description;
-    el.synthesisText.textContent = DATA.synthesis;
+    el.overviewLead.textContent = T("overviewLead");
+    el.synthesisText.textContent = L(I18N.synthesis);
 
     el.categoryFilters.innerHTML = "";
-    DATA.categories.forEach((cat) => {
+    I18N.categories.forEach((cat) => {
       const count = DATA.items.filter((i) => i.category === cat.id).length;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "filter-chip";
+      if (state.activeCategory === cat.id) btn.classList.add("is-active");
       btn.setAttribute("data-cat-id", cat.id);
-      btn.innerHTML = `<span>${cat.label}</span><span class="filter-count">${count}</span>`;
+      btn.innerHTML = `<span>${escapeHtml(L(cat.label))}</span><span class="filter-count">${count}</span>`;
       btn.addEventListener("click", () => toggleCategoryFilter(cat.id));
       el.categoryFilters.appendChild(btn);
     });
 
+    el.clearCategoryBtn.hidden = !state.activeCategory;
+
     el.tourCards.innerHTML = "";
-    DATA.tours.forEach((tour) => {
+    I18N.tours.forEach((tour) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "tour-card";
       btn.innerHTML = `
         <div class="tour-card-meta">
-          <span>GUIDED TOUR</span>
-          <span>${tour.stops.length} STOPS</span>
+          <span>${escapeHtml(T("tourCardBadge"))}</span>
+          <span>${escapeHtml(T("tourStopsCount", { n: tour.stops.length }))}</span>
         </div>
-        <h3 class="tour-card-title">${tour.title}</h3>
-        <p class="tour-card-german">${tour.german}</p>
-        <p class="tour-card-desc">${tour.summary}</p>
+        <h3 class="tour-card-title">${escapeHtml(L(tour.title))}</h3>
+        <p class="tour-card-german">${escapeHtml(L(tour.subtitle))}</p>
+        <p class="tour-card-desc">${escapeHtml(L(tour.summary))}</p>
       `;
       btn.addEventListener("click", () => startTour(tour.id));
       el.tourCards.appendChild(btn);
@@ -558,8 +755,7 @@
   }
 
   function syncCategoryChips() {
-    const chips = el.categoryFilters.querySelectorAll(".filter-chip");
-    chips.forEach((chip) => {
+    el.categoryFilters.querySelectorAll(".filter-chip").forEach((chip) => {
       chip.classList.toggle("is-active", chip.getAttribute("data-cat-id") === state.activeCategory);
     });
     el.clearCategoryBtn.hidden = !state.activeCategory;
@@ -567,7 +763,7 @@
 
   // Guided Tour Controller
   function startTour(tourId) {
-    const tour = DATA.tours.find((t) => t.id === tourId);
+    const tour = I18N.tours.find((t) => t.id === tourId);
     if (!tour || tour.stops.length === 0) return;
     state.activeCategory = null;
     state.activeTourId = tour.id;
@@ -577,7 +773,7 @@
   }
 
   function stepTour(delta) {
-    const tour = DATA.tours.find((t) => t.id === state.activeTourId);
+    const tour = I18N.tours.find((t) => t.id === state.activeTourId);
     if (!tour) return;
     state.tourIndex = (state.tourIndex + delta + tour.stops.length) % tour.stops.length;
     selectItem(tour.stops[state.tourIndex], { fromTourStep: true });
@@ -595,16 +791,21 @@
       el.tourBanner.hidden = true;
       return;
     }
-    const tour = DATA.tours.find((t) => t.id === state.activeTourId);
+    const tour = I18N.tours.find((t) => t.id === state.activeTourId);
     if (!tour) {
       el.tourBanner.hidden = true;
       return;
     }
     const stopId = tour.stops[state.tourIndex];
     el.tourBanner.hidden = false;
-    el.tourStepLabel.textContent = `Guided Tour · Stop ${state.tourIndex + 1} of ${tour.stops.length} (#${stopId})`;
-    el.tourBannerTitle.textContent = tour.title;
-    el.tourBannerNote.textContent = (tour.notes && tour.notes[stopId]) || tour.summary;
+    el.tourStepLabel.textContent = T("tourStepFmt", {
+      cur: state.tourIndex + 1,
+      total: tour.stops.length,
+      id: stopId
+    });
+    el.tourBannerTitle.textContent = L(tour.title);
+    const noteObj = tour.notes && tour.notes[stopId];
+    el.tourBannerNote.textContent = noteObj ? L(noteObj) : L(tour.summary);
   }
 
   // Magnifying Loupe
@@ -629,7 +830,7 @@
       return;
     }
     const zoom = 2.6;
-    const radius = 88; // half of 176px lens
+    const radius = 88;
     el.loupeLens.hidden = false;
     el.loupeLens.style.left = `${px}px`;
     el.loupeLens.style.top = `${py}px`;
@@ -641,7 +842,9 @@
   // Interactive Methane Aureole Simulator
   function updateAureoleSimulator() {
     const ch4 = parseFloat(el.simSlider.value);
-    el.simReadout.textContent = `${ch4.toFixed(1)}% vol.`;
+    el.simReadout.textContent = state.lang === "de"
+      ? `${ch4.toFixed(1).replace(".", ",")} Vol.-%`
+      : `${ch4.toFixed(1)}% vol.`;
 
     if (state.simO2Deficient) {
       el.simFlameBead.setAttribute("rx", "3.6");
@@ -649,9 +852,8 @@
       el.simFlameBead.setAttribute("opacity", "0.22");
       el.simAureoleCone.setAttribute("opacity", "0");
       el.simStatusCard.setAttribute("data-level", "o2");
-      el.simStatusTitle.textContent = "Matte Wetter — Oxygen Deficiency (<16–17% O₂)";
-      el.simStatusDesc.textContent =
-        "In oxygen-depleted or CO₂-rich air (typically pooling near the floor), the benzine flame shrinks, dims, and extinguishes—giving an unmistakable optical warning before asphyxiation occurs.";
+      el.simStatusTitle.textContent = T("simO2Title");
+      el.simStatusDesc.textContent = T("simO2Desc");
       return;
     }
 
@@ -662,61 +864,57 @@
     if (ch4 <= 0.1) {
       el.simAureoleCone.setAttribute("opacity", "0");
       el.simStatusCard.setAttribute("data-level", "safe");
-      el.simStatusTitle.textContent = "Wetter einwandfrei — Clean Mine Air";
-      el.simStatusDesc.textContent =
-        "Only the lowered yellow-blue wick bead burns steadily (~21% O₂, 0% CH₄). No methane Aureole is visible.";
+      el.simStatusTitle.textContent = T("simSafeTitle");
+      el.simStatusDesc.textContent = T("simSafeDesc");
     } else if (ch4 <= 1.2) {
       const tipY = 158 - ch4 * 17;
       el.simAureoleCone.setAttribute("points", `90,${tipY.toFixed(1)} 78,166 102,166`);
       el.simAureoleCone.setAttribute("opacity", (0.28 + ch4 * 0.25).toFixed(2));
       el.simStatusCard.setAttribute("data-level", "caution");
-      el.simStatusTitle.textContent = "Faint Methane Cap (~1% CH₄)";
-      el.simStatusDesc.textContent =
-        "A pale, incomplete blue halo forms just above the test bead. Indicates minor Grubengas emission; deputies monitor airflow closely.";
+      el.simStatusTitle.textContent = T("simCautionTitle");
+      el.simStatusDesc.textContent = T("simCautionDesc");
     } else if (ch4 <= 2.6) {
       const tipY = 156 - ch4 * 17;
       el.simAureoleCone.setAttribute("points", `90,${tipY.toFixed(1)} 75,166 105,166`);
       el.simAureoleCone.setAttribute("opacity", "0.78");
       el.simStatusCard.setAttribute("data-level", "warning");
-      el.simStatusTitle.textContent = "Distinct Blue Aureole (~1.5–2.6% CH₄) — Increase Ventilation";
-      el.simStatusDesc.textContent =
-        "A crisp, sharp-edged blue triangle rises 6–10 mm above the wick. Statutory threshold exceeded in many districts: electrical equipment must be de-energized and fresh airflow increased.";
+      el.simStatusTitle.textContent = T("simWarnTitle");
+      el.simStatusDesc.textContent = T("simWarnDesc");
     } else if (ch4 < 4.4) {
       const tipY = 154 - ch4 * 22;
       el.simAureoleCone.setAttribute("points", `90,${tipY.toFixed(1)} 72,166 108,166`);
       el.simAureoleCone.setAttribute("opacity", "0.92");
       el.simStatusCard.setAttribute("data-level", "danger");
-      el.simStatusTitle.textContent = "Critical Firedamp Accumulation (3.0–4.2% CH₄)";
-      el.simStatusDesc.textContent =
-        "An elongated blue spire climbs toward the upper wire gauze. Crews must withdraw immediately and cease all blasting or cutting.";
+      el.simStatusTitle.textContent = T("simCritTitle");
+      el.simStatusDesc.textContent = T("simCritDesc");
     } else {
       el.simAureoleCone.setAttribute("points", "90,42 68,166 112,166");
       el.simAureoleCone.setAttribute("opacity", "1");
       el.simStatusCard.setAttribute("data-level", "danger");
-      el.simStatusTitle.textContent = "Lower Explosive Limit Reached (≥4.4–5.0% CH₄) — Evacuate!";
-      el.simStatusDesc.textContent =
-        "Methane fills the glass cylinder and burns right up into the double wire gauze! The Wolf lamp's mesh conducts heat away to prevent external ignition, giving the deputy seconds to lower the lamp gently and evacuate.";
+      el.simStatusTitle.textContent = T("simDangerTitle");
+      el.simStatusDesc.textContent = T("simDangerDesc");
     }
   }
 
-  // Lower Reference Section: Catalog, Glossary, Tabs
+  // Catalog & Glossary
   function initCatalogAndGlossary() {
-    // Catalog filter pills
     el.catalogFilters.innerHTML = "";
     const allBtn = document.createElement("button");
     allBtn.type = "button";
-    allBtn.className = "filter-chip is-active";
+    allBtn.className = "filter-chip";
+    if (state.catalogCategory === "all") allBtn.classList.add("is-active");
     allBtn.setAttribute("data-cat", "all");
-    allBtn.textContent = `All (${DATA.items.length})`;
+    allBtn.textContent = T("allLabel", { n: DATA.items.length });
     allBtn.addEventListener("click", () => setCatalogCategory("all"));
     el.catalogFilters.appendChild(allBtn);
 
-    DATA.categories.forEach((cat) => {
+    I18N.categories.forEach((cat) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "filter-chip";
+      if (state.catalogCategory === cat.id) btn.classList.add("is-active");
       btn.setAttribute("data-cat", cat.id);
-      btn.textContent = cat.label;
+      btn.textContent = L(cat.label);
       btn.addEventListener("click", () => setCatalogCategory(cat.id));
       el.catalogFilters.appendChild(btn);
     });
@@ -740,14 +938,21 @@
         return false;
       }
       if (!q) return true;
+      const compWords = Array.isArray(item.components)
+        ? item.components.flatMap((c) => [c.label.de, c.label.en, c.teaser.de, c.teaser.en])
+        : [];
       const haystack = [
         String(item.number),
         item.german,
         item.english,
-        item.era,
-        item.materials,
-        item.summary,
-        ...(item.jargon || [])
+        item.era.de,
+        item.era.en,
+        item.materials.de,
+        item.materials.en,
+        item.summary.de,
+        item.summary.en,
+        ...(item.jargon || []),
+        ...compWords
       ]
         .join(" ")
         .toLowerCase();
@@ -768,8 +973,8 @@
         <td class="cat-num-cell">#${item.number}</td>
         <td class="cat-german-cell">${escapeHtml(item.german)}</td>
         <td class="cat-english-cell">${escapeHtml(item.english)}</td>
-        <td>${escapeHtml(cat ? cat.label : item.category)}</td>
-        <td>${escapeHtml(item.era)}</td>
+        <td>${escapeHtml(cat ? L(cat.label) : item.category)}</td>
+        <td>${escapeHtml(L(item.era))}</td>
       `;
       tr.addEventListener("click", () => selectItem(item.id, { scrollToStage: true }));
       tr.addEventListener("keydown", (e) => {
@@ -790,7 +995,7 @@
 
   function renderGlossary() {
     el.glossaryGrid.innerHTML = "";
-    DATA.glossary.forEach((entry) => {
+    I18N.glossary.forEach((entry) => {
       const card = document.createElement("article");
       card.className = "glossary-card";
 
@@ -799,15 +1004,15 @@
       const term = document.createElement("span");
       term.className = "glossary-term";
       term.textContent = entry.term;
-      const en = document.createElement("span");
-      en.className = "glossary-en";
-      en.textContent = entry.en;
+      const sub = document.createElement("span");
+      sub.className = "glossary-en";
+      sub.textContent = L(entry.subtitle);
       head.appendChild(term);
-      head.appendChild(en);
+      head.appendChild(sub);
 
       const def = document.createElement("p");
       def.className = "glossary-def";
-      def.textContent = entry.definition;
+      def.textContent = L(entry.definition);
 
       const links = document.createElement("div");
       links.className = "glossary-links";
@@ -817,7 +1022,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "glossary-item-btn";
-        btn.textContent = `#${target.number} ${target.english.split(" (")[0]}`;
+        btn.textContent = `#${target.number} ${primaryName(target).split(" (")[0]}`;
         btn.addEventListener("click", () => selectItem(target.id, { scrollToStage: true }));
         links.appendChild(btn);
       });
@@ -854,12 +1059,10 @@
     el.lightboxClose.focus();
   }
 
-  function openCropLightbox(item) {
+  function openCropLightbox(crop, caption) {
     el.lightboxStage.innerHTML = "";
-    el.lightboxStage.appendChild(
-      buildCropSvg(item.hotspot.crop, `Enlarged detail of #${item.number} ${item.english}`)
-    );
-    el.lightboxCaption.textContent = `#${item.number} — ${item.german} (${item.english})`;
+    el.lightboxStage.appendChild(buildCropSvg(crop, caption));
+    el.lightboxCaption.textContent = caption;
     el.lightboxModal.hidden = false;
     el.lightboxClose.focus();
   }
@@ -887,8 +1090,13 @@
     }
   }
 
-  // Wire Event Listeners
   function bindEvents() {
+    el.langToggle.querySelectorAll("[data-lang]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyLanguage(btn.getAttribute("data-lang"));
+      });
+    });
+
     el.themeToggle.addEventListener("click", () => {
       const current = el.html.getAttribute("data-theme") || "dark";
       applyTheme(current === "dark" ? "light" : "dark");
@@ -931,10 +1139,29 @@
 
     el.specimenZoomBtn.addEventListener("click", () => {
       const item = itemMap.get(state.activeId);
-      if (item) openCropLightbox(item);
+      if (item) {
+        openCropLightbox(
+          item.hotspot.crop,
+          `#${item.number} — ${primaryName(item)} (${secondaryName(item)})`
+        );
+      }
     });
 
-    // Simulator events
+    // Sub-Item Modal Events
+    el.subitemBackdrop.addEventListener("click", closeSubItemModal);
+    el.subitemClose.addEventListener("click", closeSubItemModal);
+    el.subitemPrevBtn.addEventListener("click", () => stepSubItem(-1));
+    el.subitemNextBtn.addEventListener("click", () => stepSubItem(1));
+    el.subitemZoomBtn.addEventListener("click", () => {
+      if (!state.subItem) return;
+      const item = itemMap.get(state.subItem.itemId);
+      const comp = item && item.components && item.components[state.subItem.index];
+      if (comp) {
+        openCropLightbox(comp.crop, `#${item.number} · ${L(comp.label)}`);
+      }
+    });
+
+    // Simulator
     el.simSlider.addEventListener("input", () => {
       if (state.simO2Deficient) {
         state.simO2Deficient = false;
@@ -949,7 +1176,7 @@
       updateAureoleSimulator();
     });
 
-    // Reference section tabs & jumps
+    // Reference tabs & jumps
     document.querySelectorAll(".ref-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
     });
@@ -992,6 +1219,10 @@
           closeLightbox();
           return;
         }
+        if (!el.subitemModal.hidden) {
+          closeSubItemModal();
+          return;
+        }
         if (state.loupeActive) {
           toggleLoupe();
           return;
@@ -1001,6 +1232,17 @@
       const tag = document.activeElement ? document.activeElement.tagName : "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (!el.lightboxModal.hidden) return;
+
+      if (!el.subitemModal.hidden) {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          stepSubItem(-1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          stepSubItem(1);
+        }
+        return;
+      }
 
       if (state.activeId && e.key === "ArrowLeft") {
         e.preventDefault();
@@ -1014,10 +1256,7 @@
 
   function init() {
     initTheme();
-    renderHotspots();
-    renderOverview();
-    initCatalogAndGlossary();
-    updateProgress();
+    applyLanguage(state.lang);
     bindEvents();
     handleHashRouting();
     syncHotspotClasses();
