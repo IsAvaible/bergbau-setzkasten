@@ -1,0 +1,9 @@
+# Raw camera originals (optimized web derivatives live in assets/)
+Items.jpg
+Legend.jpg
+List.jpg
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini

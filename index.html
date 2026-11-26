@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ausstellung im Setzkasten — Steinkohlenbergbau Dossier</title>
+  <meta name="description" content="Interactive museum exhibition dossier exploring 24 numbered artifacts and 3 contextual pieces from a German hard-coal mining display case (Setzkasten).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#vitrine-stage">Skip to exhibition cabinet</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <a href="#top" class="brand-link" id="brand-home-link" aria-label="Return to exhibition overview">
+          <!-- DIN 21800 Schlaegel und Eisen: Schlaegel (hammer) top-left to bottom-right in front; Bergeisen (gad) bottom-left to top-right behind -->
+          <svg class="emblem-svg" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Bergeisen behind: handle bottom-left -> top-right, pointed gad head -->
+              <line x1="15" y1="49" x2="46" y2="18" stroke-width="4.2" opacity="0.88" />
+              <path d="M40 12 L52 14 L50 24 L42 20 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" opacity="0.88" />
+              <!-- Schlaegel in front: dark knockout gap + handle top-left -> bottom-right -->
+              <line x1="20" y1="20" x2="49" y2="49" stroke="var(--bg-surface)" stroke-width="8" />
+              <line x1="20" y1="20" x2="49" y2="49" stroke="currentColor" stroke-width="4.2" />
+              <!-- Hammer head top-left perpendicular to handle -->
+              <path d="M12 22 L22 12 L29 19 L19 29 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" />
+            </g>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-title">Ausstellung im Setzkasten</span>
+            <span class="brand-subtitle">Steinkohlenbergbau — Digital Exhibition Dossier</span>
+          </div>
+        </a>
+      </div>
+
+      <nav class="header-nav" aria-label="Primary navigation">
+        <div class="progress-pill" title="Numbered artifacts inspected in this session">
+          <span class="progress-text" id="progress-label">0 / 24 explored</span>
+          <span class="progress-track" aria-hidden="true">
+            <span class="progress-fill" id="progress-fill"></span>
+          </span>
+        </div>
+
+        <div class="jump-links">
+          <a href="#vitrine-stage" class="nav-link">Vitrine</a>
+          <a href="#reference-section" class="nav-link" data-tab-jump="catalog">Catalog</a>
+          <a href="#reference-section" class="nav-link" data-tab-jump="glossary">Glossary</a>
+          <a href="#reference-section" class="nav-link" data-tab-jump="archive">Archive</a>
+        </div>
+
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch display theme">
+          <span class="theme-dot" aria-hidden="true"></span>
+          <span id="theme-label">Unter Tage</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="page-main">
+    <section id="vitrine-stage" class="vitrine-stage" aria-label="Interactive Display Case">
+      <!-- Left Sticky Cabinet Column -->
+      <div class="vitrine-column" id="vitrine-column">
+        <div class="vitrine-toolbar">
+          <div class="segmented-control" role="group" aria-label="Overlay marker display mode">
+            <button type="button" class="seg-btn is-active" data-marker-mode="numbers">Numbers</button>
+            <button type="button" class="seg-btn" data-marker-mode="subtle">Subtle</button>
+            <button type="button" class="seg-btn" data-marker-mode="clean">Clean</button>
+          </div>
+
+          <button type="button" class="tool-btn" id="loupe-toggle" aria-pressed="false" title="Toggle 2.6× magnifying loupe over the photograph">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <line x1="12.6" y1="12.6" x2="17" y2="17" stroke-linecap="round" />
+            </svg>
+            <span>Lupe</span>
+          </button>
+
+          <button type="button" class="active-filter-chip" id="active-filter-chip" hidden>
+            <span id="active-filter-text"></span>
+            <span class="chip-clear" aria-hidden="true">×</span>
+          </button>
+        </div>
+
+        <div class="vitrine-frame-outer">
+          <div class="vitrine-frame" id="vitrine-frame" data-marker-mode="numbers">
+            <img
+              src="assets/schaukasten.jpg"
+              id="cabinet-image"
+              alt="Museum display case (Setzkasten) containing 24 numbered German hard-coal mining artifacts and 3 unnumbered contextual items"
+              width="1400"
+              height="2812"
+            >
+            <svg
+              id="hotspot-overlay"
+              viewBox="0 0 1000 2000"
+              preserveAspectRatio="none"
+              aria-label="Interactive hotspots for display case artifacts"
+            ></svg>
+            <div id="loupe-lens" class="loupe-lens" hidden aria-hidden="true"></div>
+            <div id="vitrine-tooltip" class="vitrine-tooltip" role="tooltip" hidden></div>
+          </div>
+        </div>
+
+        <p class="vitrine-hint">
+          Select any artifact or badge inside the <em>Setzkasten</em> to inspect its dossier · Toggle <strong>Lupe</strong> for 2.6× zoom
+        </p>
+      </div>
+
+      <!-- Right Dossier Column -->
+      <div class="dossier-column" id="dossier-column">
+        <!-- Guided Tour Banner -->
+        <div class="tour-banner" id="tour-banner" hidden>
+          <div class="tour-banner-top">
+            <span class="tour-eyebrow" id="tour-step-label">Guided Tour · Stop 1 of 4</span>
+            <button type="button" class="text-btn" id="tour-exit-btn">Exit Tour</button>
+          </div>
+          <h3 class="tour-banner-title" id="tour-banner-title"></h3>
+          <p class="tour-banner-note" id="tour-banner-note"></p>
+          <div class="tour-banner-actions">
+            <button type="button" class="btn-outline" id="tour-prev-btn">← Prev Stop</button>
+            <button type="button" class="btn-brass" id="tour-next-btn">Next Stop →</button>
+          </div>
+        </div>
+
+        <!-- Overview Panel (Default) -->
+        <div class="overview-panel" id="overview-panel">
+          <div class="panel-header-meta">
+            <span class="mono-tag">RUHR · SAAR · AACHEN TRADITION</span>
+            <span class="mono-tag">24 NUMBERED + 3 CONTEXTUAL ARTIFACTS</span>
+          </div>
+          <h1 class="overview-title">Coal, Steel &amp; Safety Behind Glass</h1>
+          <p class="overview-lead" id="overview-lead"></p>
+
+          <section class="overview-block" aria-labelledby="filter-heading">
+            <div class="block-head">
+              <h2 id="filter-heading" class="section-label">Filter by Theme in the Cabinet</h2>
+              <button type="button" class="text-btn" id="clear-category-btn" hidden>Show all</button>
+            </div>
+            <div class="chip-grid" id="category-filters"></div>
+          </section>
+
+          <section class="overview-block" aria-labelledby="tours-heading">
+            <div class="block-head">
+              <h2 id="tours-heading" class="section-label">Curated Thematic Walkthroughs</h2>
+              <span class="muted-note">Highlights stops sequentially</span>
+            </div>
+            <div class="tour-grid" id="tour-cards"></div>
+          </section>
+
+          <section class="overview-block synthesis-box" aria-labelledby="synthesis-heading">
+            <h2 id="synthesis-heading" class="section-label">Curatorial Synthesis</h2>
+            <p id="synthesis-text"></p>
+          </section>
+
+          <div class="keyboard-strip">
+            <span>Tip: Click any item in the cabinet or use <kbd>←</kbd> <kbd>→</kbd> to step through artifacts · <kbd>Esc</kbd> closes zoom modals</span>
+          </div>
+        </div>
+
+        <!-- Active Artifact Dossier Panel -->
+        <article class="dossier-panel" id="dossier-panel" hidden aria-live="polite">
+          <div class="dossier-nav-bar">
+            <div class="dossier-badges">
+              <span class="dossier-num-badge" id="dossier-num">#1</span>
+              <span class="dossier-cat-pill" id="dossier-cat"></span>
+              <span class="dossier-unnumbered-pill" id="dossier-unnumbered" hidden>Unnumbered Contextual Piece</span>
+            </div>
+            <div class="dossier-nav-controls">
+              <button type="button" class="icon-nav-btn" id="prev-item-btn" title="Previous artifact (Left Arrow)">← Prev</button>
+              <button type="button" class="icon-nav-btn" id="next-item-btn" title="Next artifact (Right Arrow)">Next →</button>
+              <button type="button" class="btn-outline-sm" id="back-overview-btn">Overview</button>
+            </div>
+          </div>
+
+          <header class="dossier-header">
+            <h2 class="dossier-german" id="dossier-german"></h2>
+            <p class="dossier-english" id="dossier-english"></p>
+            <p class="dossier-summary" id="dossier-summary"></p>
+          </header>
+
+          <!-- Specimen Close-Up + Quick Facts -->
+          <div class="specimen-meta-grid">
+            <div class="specimen-card">
+              <div class="specimen-viewport" id="specimen-viewport"></div>
+              <button type="button" class="specimen-zoom-btn" id="specimen-zoom-btn">
+                Inspect Close-Up ↗
+              </button>
+            </div>
+
+            <dl class="meta-facts">
+              <div class="fact-row">
+                <dt>Primary Era</dt>
+                <dd id="dossier-era"></dd>
+              </div>
+              <div class="fact-row">
+                <dt>Materials</dt>
+                <dd id="dossier-materials"></dd>
+              </div>
+              <div class="fact-row">
+                <dt>Bergmannssprache</dt>
+                <dd class="jargon-chips" id="dossier-jargon"></dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Dossier Content Sections -->
+          <div class="dossier-sections">
+            <section class="dossier-section">
+              <h3>Visual &amp; Physical Context</h3>
+              <p id="dossier-visual"></p>
+              <div class="components-grid" id="dossier-components" hidden></div>
+            </section>
+
+            <section class="dossier-section">
+              <h3>Practical Use Underground</h3>
+              <p id="dossier-practical"></p>
+            </section>
+
+            <section class="dossier-section">
+              <h3>Science, Engineering &amp; Safety</h3>
+              <p id="dossier-science"></p>
+              <div class="equations-stack" id="dossier-equations" hidden></div>
+
+              <!-- Interactive Methane Aureole Simulator (visible only for #17) -->
+              <div class="aureole-simulator" id="aureole-simulator" hidden>
+                <div class="sim-header">
+                  <div>
+                    <span class="mono-tag">INTERACTIVE GAS-DETECTION LAB</span>
+                    <h4>Benzine <em>Wetterlampe</em> — Methane <em>Aureole</em> Simulator</h4>
+                  </div>
+                  <button type="button" class="btn-outline-sm" id="sim-o2-toggle" aria-pressed="false">
+                    Simulate O₂ Deficiency (&lt;17%)
+                  </button>
+                </div>
+
+                <div class="sim-body">
+                  <div class="sim-lamp-stage">
+                    <svg viewBox="0 0 180 230" class="sim-lamp-svg" aria-label="Wolf safety lamp test flame visualization">
+                      <defs>
+                        <radialGradient id="aureoleGrad" cx="50%" cy="85%" r="65%">
+                          <stop offset="0%" stop-color="#7ec8ff" stop-opacity="0.95" />
+                          <stop offset="55%" stop-color="#3b82f6" stop-opacity="0.52" />
+                          <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="beadGrad" cx="50%" cy="55%" r="55%">
+                          <stop offset="0%" stop-color="#fff4c2" />
+                          <stop offset="45%" stop-color="#f59e0b" />
+                          <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.2" />
+                        </radialGradient>
+                      </defs>
+                      <!-- Lamp top bonnet & double wire gauze hint -->
+                      <rect x="46" y="8" width="88" height="32" rx="4" fill="#2b2e33" stroke="#7c6335" stroke-width="1.4" />
+                      <line x1="56" y1="16" x2="124" y2="16" stroke="#8a7445" stroke-dasharray="2 3" />
+                      <line x1="56" y1="24" x2="124" y2="24" stroke="#8a7445" stroke-dasharray="2 3" />
+                      <!-- Glass cylinder chamber -->
+                      <rect x="40" y="40" width="100" height="145" rx="3" fill="#0b0e13" stroke="#8c7141" stroke-width="2" />
+                      <!-- Vertical guard rods -->
+                      <line x1="34" y1="40" x2="34" y2="185" stroke="#a6864c" stroke-width="2.5" />
+                      <line x1="146" y1="40" x2="146" y2="185" stroke="#a6864c" stroke-width="2.5" />
+                      <!-- Millimeter test scale inside glass -->
+                      <g stroke="#4a5568" stroke-width="0.9" font-family="JetBrains Mono, monospace" font-size="7" fill="#718096">
+                        <line x1="126" y1="158" x2="136" y2="158" />
+                        <line x1="126" y1="138" x2="136" y2="138" /><text x="108" y="140">~2%</text>
+                        <line x1="126" y1="114" x2="136" y2="114" /><text x="108" y="116">~3%</text>
+                        <line x1="126" y1="84" x2="136" y2="84" /><text x="108" y="86">~4%</text>
+                        <line x1="126" y1="54" x2="136" y2="54" /><text x="103" y="56">LEL</text>
+                      </g>
+                      <!-- Dynamic Blue Aureole Cone -->
+                      <polygon id="sim-aureole-cone" points="90,152 74,166 106,166" fill="url(#aureoleGrad)" opacity="0" />
+                      <!-- Lowered test flame bead -->
+                      <ellipse id="sim-flame-bead" cx="90" cy="166" rx="6" ry="5" fill="url(#beadGrad)" />
+                      <!-- Brass wick burner & font -->
+                      <rect x="82" y="170" width="16" height="15" rx="1.5" fill="#b48a42" />
+                      <rect x="36" y="185" width="108" height="34" rx="4" fill="#7c5d29" stroke="#d8a64e" stroke-width="1.3" />
+                      <text x="90" y="205" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#f5e6c8">WOLF BENZIN</text>
+                    </svg>
+                  </div>
+
+                  <div class="sim-controls">
+                    <label for="sim-ch4-slider" class="sim-slider-label">
+                      <span>Methane Concentration (CH₄)</span>
+                      <strong id="sim-ch4-readout" class="mono-num">0.0% vol.</strong>
+                    </label>
+                    <input id="sim-ch4-slider" type="range" min="0" max="5.0" step="0.2" value="0">
+                    <div class="sim-ticks mono-num">
+                      <span>0%</span><span>1%</span><span>2%</span><span>3%</span><span>4%</span><span>5%</span>
+                    </div>
+
+                    <div class="sim-status-card" id="sim-status-card" data-level="safe">
+                      <div class="sim-status-title" id="sim-status-title">Wetter einwandfrei — Clean Mine Air</div>
+                      <p class="sim-status-desc" id="sim-status-desc">
+                        Only the lowered yellow-blue wick bead burns steadily (~21% O₂, 0% CH₄). No methane Aureole is visible.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="dossier-section">
+              <h3>Cultural &amp; Historical Significance</h3>
+              <p id="dossier-cultural"></p>
+            </section>
+          </div>
+
+          <footer class="related-footer" id="related-footer">
+            <span class="section-label">Related Artifacts in the Case</span>
+            <div class="related-pills" id="related-pills"></div>
+          </footer>
+        </article>
+      </div>
+    </section>
+
+    <!-- Lower Reference Section: Catalog, Glossary, Archive -->
+    <section id="reference-section" class="reference-section" aria-label="Exhibition Reference & Primary Sources">
+      <div class="reference-tabs" role="tablist" aria-label="Reference views">
+        <button type="button" class="ref-tab is-active" role="tab" aria-selected="true" data-tab="catalog">
+          Complete Catalog (27)
+        </button>
+        <button type="button" class="ref-tab" role="tab" aria-selected="false" data-tab="glossary">
+          Bergmannssprache Glossary
+        </button>
+        <button type="button" class="ref-tab" role="tab" aria-selected="false" data-tab="archive">
+          Original Key &amp; Inventory List
+        </button>
+      </div>
+
+      <!-- Tab 1: Complete Catalog -->
+      <div class="ref-panel is-active" id="tab-catalog" role="tabpanel">
+        <div class="catalog-controls">
+          <div class="search-wrap">
+            <input
+              type="search"
+              id="catalog-search"
+              class="search-input"
+              placeholder="Search German or English name, material, DIN norm, or jargon (e.g., Hopcalite, Wolf, Pöngel)..."
+              aria-label="Search exhibition catalog"
+            >
+          </div>
+          <div class="catalog-filter-pills" id="catalog-filters"></div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>German Designation (Original List)</th>
+                <th>English Translation</th>
+                <th>Category</th>
+                <th>Primary Era</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody"></tbody>
+          </table>
+          <p class="empty-state" id="catalog-empty" hidden>No artifacts match your current search query.</p>
+        </div>
+      </div>
+
+      <!-- Tab 2: Bergmannssprache Glossary -->
+      <div class="ref-panel" id="tab-glossary" role="tabpanel" hidden>
+        <p class="ref-intro">
+          Click any linked artifact badge to inspect that item inside the <em>Setzkasten</em>.
+        </p>
+        <div class="glossary-grid" id="glossary-grid"></div>
+      </div>
+
+      <!-- Tab 3: Primary Source Archive -->
+      <div class="ref-panel" id="tab-archive" role="tabpanel" hidden>
+        <p class="ref-intro">
+          Original gallery documentation photographed beside the display case: the numbered reference diagram and the laminated German inventory sheet (<em>Ausstellung im Setzkasten</em>). Click either plate to inspect full size.
+        </p>
+        <div class="archive-grid">
+          <figure class="archive-card">
+            <button type="button" class="archive-img-btn" data-lightbox-img="assets/legend-archive.jpg" data-lightbox-caption="Nummerierter Lageplan — Original numbered key mapping items 1–24 on the Setzkasten.">
+              <img src="assets/legend-archive.jpg" alt="Original numbered diagram mapping artifacts 1 to 24 in the display case" loading="lazy">
+            </button>
+            <figcaption>
+              <strong>Nummerierter Lageplan (Original Key 1–24)</strong>
+              <span>Black-and-white photographic key displayed next to the vitrine. Click to enlarge.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="archive-card">
+            <button type="button" class="archive-img-btn" data-lightbox-img="assets/list-archive.jpg" data-lightbox-caption="Ausstellung im Setzkasten — Original German inventory sheet naming items 1–24.">
+              <img src="assets/list-archive.jpg" alt="Original German inventory sheet titled Ausstellung im Setzkasten listing items 1 to 24" loading="lazy">
+            </button>
+            <figcaption>
+              <strong>Ausstellung im Setzkasten (Original Inventory List)</strong>
+              <span>Typed German museum list transcribed verbatim across this dossier. Click to enlarge.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>
+        <strong>Glückauf</strong> · Industrial History &amp; Mining Heritage Dossier · Curated from <em>Items.jpg</em>, <em>Legend.jpg</em> &amp; <em>List.jpg</em>
+      </p>
+      <button type="button" class="text-btn" id="reset-progress-btn">Reset explored log</button>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox-modal" id="lightbox-modal" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption" hidden>
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <div class="lightbox-dialog">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close detail view">×</button>
+      <div class="lightbox-stage" id="lightbox-stage"></div>
+      <p class="lightbox-caption" id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
